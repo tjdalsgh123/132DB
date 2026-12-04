@@ -7,7 +7,7 @@ export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSess
 
 // 기타 상품 판매자 역할: 홍보팀장 · 지국장 직할 · 총국장 직할
 export const ETC_ROLES = [['promoter', '홍보팀장'], ['branch', '지국장'], ['general', '총국장']];
-export const D = { hist: [], me: null, roles: [], settings: {}, branches: [], promoters: [], entries: [], items: {}, cases: {}, free: [], etc: [], etcGroups: [], etcProducts: [], prod: [], fee: {}, fee_items: [], person_fee: [], inputs: [], users: [], at: '', hash: null };
+export const D = { hist: [], mclose: new Map(), me: null, roles: [], settings: {}, branches: [], promoters: [], entries: [], items: {}, cases: {}, free: [], etc: [], etcGroups: [], etcProducts: [], prod: [], fee: {}, fee_items: [], person_fee: [], inputs: [], users: [], at: '', hash: null };
 const listeners = new Set();
 export const onChange = (f) => { listeners.add(f); return () => listeners.delete(f); };
 const emit = () => listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
@@ -27,6 +27,7 @@ export const load = async () => {
     D.etc = ((x && x.sales) || []).map((a) => ({ id: a[0], branch_id: a[1], promoter_id: a[2], ym: a[3], seq: +a[4] || 0, key: a[5], product_id: a[6], group_id: a[7], group_name: a[8] || '', title: a[9] || '', qty: +a[10] || 0, price: +a[11] || 0, rec: +a[12] || 0, rate: +a[13] || 0, amount: +a[14] || 0, recognized: +a[15] || 0, commission: +a[16] || 0, customer: a[17] || '', memo: a[18] || '', updated_by: a[19] || '', updated_at: a[20] || '' })); }
   catch (_) { D.etcGroups = D.etcGroups || []; D.etcProducts = D.etcProducts || []; D.etc = D.etc || []; }
   try { const h = await rpc('app_history_list'); D.hist = (h || []).map((a) => ({ kind: a[0], branch_id: a[1], ym: a[2], amount: +a[3] || 0, label: a[4] || '', memo: a[5] || '', person: a[6] || '' })); } catch (_) { D.hist = D.hist || []; }
+  try { const c = await rpc('app_month_close_list'); D.mclose = new Map((c || []).map((a) => [a[0] + '|' + a[1], { by: a[2] || '', at: a[3] || '' }])); } catch (_) { D.mclose = D.mclose || new Map(); }
   try { const b = await rpc('app_board_list'); D.boards = (b && b.boards) || []; D.posts = (b && b.posts) || []; } catch (_) { D.boards = D.boards || []; D.posts = D.posts || []; }
   try { const x = await rpc('app_payroll_list'); D.closes = (x && x.closes) || []; D.snaps = new Map(((x && x.snaps) || []).map((s) => [s.ym + '|' + s.key, s])); } catch (_) { D.closes = D.closes || []; D.snaps = D.snaps || new Map(); }
   D.loadedAt = new Date();
@@ -162,3 +163,7 @@ export const snapOf = (key, ym) => { const s = D.snaps && D.snaps.get(ym + '|' +
 export const snapResult = (key, ym) => { const s = snapOf(key, ym); if (!s) return null; const c = closedOf(ym); return { ...s.data, closed: { ym, at: c ? c.closed_at : '', by: c ? c.closed_by : '' } }; };
 // 매출 월 → 그 매출이 들어가는 월급 월이 마감됐는지 (KDC 등 +2개월 · 자율학기제 +1개월)
 export const salesLocked = (salesYm, free) => { if (!salesYm) return null; let [y, m] = salesYm.split('-').map(Number); m += free ? 1 : 2; while (m > 12) { m -= 12; y += 1; } return closedOf(y + '-' + String(m).padStart(2, '0')); };
+
+// 지국별 월 매출 마감완료 (표시용 · 대시보드 「마감」)
+export const monthClosed = (bid, ym) => (D.mclose && D.mclose.get(bid + '|' + ym)) || null;
+export const canMonthClose = (bid) => !!bid && (scope() === 'all' || (scope() === 'branch' && D.me && D.me.branch === bid));

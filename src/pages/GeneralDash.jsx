@@ -1,6 +1,6 @@
 // 총국장 대시보드: 모든 지국 비교 · 월별 추이 · 지국 상세 · 홍보팀장 순위 (매출 월 기준 · KDC + 자율학기제)
 import { useRef, useState } from 'react';
-import { D, chiefName, directName, histRows, HIST_BRANCH } from '../lib/store.js';
+import { D, chiefName, directName, histRows, HIST_BRANCH, monthClosed } from '../lib/store.js';
 import { won, pad, sum } from '../lib/ui.js';
 import { generalBranch } from '../lib/branchpay.js';
 import { useData } from '../hooks/useData.js';
@@ -43,6 +43,7 @@ export default function GeneralDash() {
   const pick = (id) => { setBsel(id); setTimeout(() => det.current && det.current.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); };
   const mx = Math.max(1, ...brs.flatMap((b) => Array.from({ length: 12 }, (_, i) => sum(yr.filter((r) => r.b === b.id && r.ym.slice(5) === pad(i + 1)), 'amount'))));
   const ptot = sum(prev, 'amount');
+  const curYm = isY ? '' : Y + '-' + per; const isCl = (id) => !!curYm && !!monthClosed(id, curYm); const clN = isY ? 0 : act.filter((b) => isCl(b.id)).length;
   // 홍보팀장 순위
   const pr = new Map(); cur.filter((r) => r.p).forEach((r) => { const x = pr.get(r.p) || { a: 0, c: 0, rc: 0 }; x.a += r.amount; x.c += r.cnt; x.rc += r.rec; pr.set(r.p, x); });
   const rlist = [...pr.entries()].map(([id, x]) => { const p = D.promoters.find((y) => y.id === id) || {}; const b = D.branches.find((y) => y.id === p.branch_id) || {}; return { key: id, label: (p.name || id) + ' · ' + (b.name || ''), value: x.a, sub: '인정액 ' + won(x.rc) + '원 · KDC ' + won(x.c) + '건' }; }).sort((a, b) => b.value - a.value);
@@ -58,17 +59,18 @@ export default function GeneralDash() {
           <Stat k="KDC 판매 건수" v={won(sum(cur, 'cnt'))} u="건" />
           <Stat k="매출 등록 지국" v={reg.size + (isY ? '' : ' / ' + act.length)} u="곳" sub={'지국 평균 ' + won(reg.size ? Math.round(tot / reg.size) : 0) + '원'} />
           <Stat k="활동 홍보팀장" v={String(actP(cur))} u="명" sub={'등록 ' + D.promoters.filter((p) => p.active !== false).length + '명'} />
+          {!isY && <Stat k="마감완료 지국" v={clN + ' / ' + act.length} u="곳" sub={clN === act.length && act.length ? '모든 지국 마감' : '미마감 ' + (act.length - clN) + '곳'} />}
         </div>
       </Card>
       <Card>
         <div className="card-h"><h2>지국별 비교 · {label}</h2>
           <div className="seg">{[['amount', '매출순'], ['order', '지국 순서']].map(([k, t]) => <button key={k} type="button" className="btn sm" aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div></div>
-        <p className="note">줄을 누르면 아래 「지국 상세」에서 그 지국을 봅니다{gb ? ' · ★ = 총국장 직할 지국' : ''}</p>
+        <p className="note">줄을 누르면 아래 「지국 상세」에서 그 지국을 봅니다{gb ? ' · ★ = 총국장 직할 지국' : ''}{isY ? '' : ' · 「마감」 = 그 달 매출 마감완료 (직할 매출 등록 화면에서 체크)'}</p>
         <div className="tbl"><table className="items gd-cmp">
           <thead><tr>{['지국', '지국장', '홍보팀장 (활동/등록)', '매출', 'KDC', '자율학기제', '인정액', 'KDC 건수', '직할 매출'].concat(isY ? [] : ['전월 매출', '전월 대비'], ['비중']).map((x) => <th key={x}>{x}</th>)}</tr></thead>
           <tbody>{data.map((x) => (
             <tr key={x.b.id} className={x.b.id === sel ? 'on' : ''} tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => pick(x.b.id)} onKeyDown={(e) => { if (e.key === 'Enter') pick(x.b.id); }}>
-              <td>{(x.b.id === gb ? '★ ' : '') + x.b.name}{x.b.active === false && <span className="note"> (사용 안 함)</span>}</td><td>{chiefName(x.b.id) || '–'}</td>
+              <td>{(x.b.id === gb ? '★ ' : '') + x.b.name}{x.b.active === false && <span className="note"> (사용 안 함)</span>}{isCl(x.b.id) && <span className="close-tag" title={(monthClosed(x.b.id, curYm).by || '') + ' · ' + (monthClosed(x.b.id, curYm).at || '')}>마감</span>}</td><td>{chiefName(x.b.id) || '–'}</td>
               <td className="num">{x.act + ' / ' + x.pm}</td><td className="num">{won(x.amount)}</td><td className="num">{won(x.kdc)}</td><td className="num">{won(x.free)}</td><td className="num">{won(x.rec)}</td><td className="num">{won(x.cnt)}</td><td className="num">{won(x.direct)}</td>
               {!isY && <><td className="num">{won(x.prev)}</td><td className={'num ' + (x.amount >= x.prev ? 'up' : 'down')}>{pctTxt(x.amount, x.prev)}</td></>}
               <td className="num">{tot ? Math.round(x.amount / tot * 1000) / 10 + '%' : '–'}</td>
@@ -90,7 +92,7 @@ export default function GeneralDash() {
         </table></div>
       </Card>
       <section className="card" ref={det}>
-        <div className="card-h"><h2>지국 상세 · {B ? B.name : ''} · {label}</h2>
+        <div className="card-h"><h2>지국 상세 · {B ? B.name : ''} · {label}{B && isCl(B.id) && <span className="close-tag">마감</span>}</h2>
           <select className="in" aria-label="상세 볼 지국" value={sel} onChange={(e) => setBsel(e.target.value)}>{brs.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
         {B ? <BranchDetail B={B} cur={cur} prev={prev} yr={yr} per={per} isY={isY} label={label} prevYm={prevYm} onPick={setPer} /> : <p className="note empty">지국이 없습니다</p>}
       </section>

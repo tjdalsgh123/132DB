@@ -1,7 +1,7 @@
 // KDC 매출 등록 (mode: 'promoter' = 홍보팀장 · 'direct' = 지국 직할 · general = 총국장 직할)
 // Case = 상품 최대 3개 묶음 × 등록자 수 · 저장된 Case는 아래 「상품별 건수」에 합쳐 보이고, 위에서는 새 Case만 추가
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { directName, D, save, products, pmap, vendorName, categoryName, bname, pname, keyPrefix, branchChoices, promoterChoices, findEntry, casesOf, singlesOf, singleNotesOf, applicantRanges, rangeText, salesLocked } from '../lib/store.js';
+import { directName, D, save, products, pmap, vendorName, categoryName, bname, pname, keyPrefix, branchChoices, promoterChoices, findEntry, casesOf, singlesOf, singleNotesOf, applicantRanges, rangeText, salesLocked, monthClosed, canMonthClose } from '../lib/store.js';
 import { generalBranch } from '../lib/branchpay.js';
 import { won, MSG, nowYm, addYm, ymText, pad, sum, errText } from '../lib/ui.js';
 import { useData } from '../hooks/useData.js';
@@ -133,7 +133,7 @@ export default function SalesIn({ mode, general }) {
           {isP && branch && !pc.length && <p className="status" data-kind="warn">이 지국에 등록된 홍보팀장이 없습니다</p>}
           <dl className="sum">{[['Case', won(allCases.length) + '개 · 등록자 ' + won(HC) + '명'], ['개별 판매', won(SQ) + '건' + (DQ ? ' · 미승인 차감 ' + won(DQ) + '건' : '')], ['매출 합계 (판매가)', won(A) + '원'], ['인정액 합계', won(R) + '원'], ['수당 합계', won(M) + '원'], ['지급', ym ? ymText(addYm(ym, 2)) + ' 월급' : '—']].map(([k, v]) => [<dt key={k}>{k}</dt>, <dd key={k + 'v'}>{v}</dd>])}</dl>
         </div>
-        <div className="card"><Side isP={isP} GEN={GEN} ym={ym} branch={branch} promoter={promoter} onPick={(k) => changeHead(() => setYm(k))} /></div>
+        <div className="card"><Side key={branch + '|' + ym} isP={isP} GEN={GEN} ym={ym} branch={branch} promoter={promoter} onPick={(k) => changeHead(() => setYm(k))} /></div>
       </section>
       <Card>
         <div className="card-h"><h2>Case별 매출 등록</h2>
@@ -217,8 +217,10 @@ function ProductSelect({ value, taken, label, bad, onChange }) {
   );
 }
 
+const SIDE_PAGE = 5; // 지국 합계 홍보팀장 한 쪽에 5명
 function Side({ isP, GEN, ym, branch, promoter, onPick }) {
   const y = (ym || nowYm()).slice(0, 4);
+  const [page, setPage] = useState(1); const [msg, setMsg] = useState(null);
   if (isP) {
     let tot = 0;
     return (<>
@@ -232,12 +234,29 @@ function Side({ isP, GEN, ym, branch, promoter, onPick }) {
   const Row = ({ name, e, sub }) => <div className={'row' + (e ? ' on' : '')}><div><div className="row-n">{name}</div><div className="note">{sub + (e ? ' · ' + won(e.cnt) + '건' : '')}</div></div><div className="row-v">{e ? won(e.amount) + '원' : '미등록'}</div></div>;
   const df = sum(fs.filter((f) => !f.promoter_id), 'amount');
   const ps = D.promoters.filter((p) => p.branch_id === branch && (p.active !== false || es.some((e) => e.promoter_id === p.id)));
+  const pages = Math.max(1, Math.ceil(ps.length / SIDE_PAGE)); const pg = Math.min(page, pages);
+  const shown = ps.slice((pg - 1) * SIDE_PAGE, pg * SIDE_PAGE); const regN = ps.filter((p) => es.some((x) => x.promoter_id === p.id)).length;
+  const k = ym || nowYm(); const cl = branch ? monthClosed(branch, k) : null; const can = canMonthClose(branch);
+  const toggle = async (on) => { setMsg(null); try { await save('app_month_close_set', { p_branch: branch, p_ym: k, p_on: on }); setMsg({ t: on ? '마감완료로 표시했습니다 · 대시보드에 「마감」이 보입니다' : '마감완료를 풀었습니다', k: 'ok' }); } catch (e) { setMsg({ t: errText(e), k: 'bad' }); } };
   return (<>
-    <h2>{bname(branch) + ' · ' + Number((ym || nowYm()).slice(5)) + '월 지국 합계'}</h2><p className="note">지국 매출 = 지국 직할 + 소속 홍보팀장</p>
+    <div className="side-h"><h2>{bname(branch) + ' · ' + Number(k.slice(5)) + '월 지국 합계'}</h2>{cl && <span className="badge close">마감</span>}</div>
+    <p className="note">지국 매출 = 지국 직할 + 소속 홍보팀장</p>
+    {branch && <div className={'close-box' + (cl ? ' on' : '')}>
+      <label className="check"><input type="checkbox" checked={!!cl} disabled={!can} onChange={(e) => toggle(e.target.checked)} /> {k.slice(0, 4) + '년 ' + Number(k.slice(5)) + '월 마감완료'}</label>
+      <span className="note">{cl ? cl.by + ' · ' + cl.at : can ? '체크하면 대시보드에 「마감」으로 표시됩니다' : '지국장·총국장·관리자만 바꿀 수 있습니다'}</span>
+      {msg && <span className={'note ' + msg.k}>{msg.t}</span>}
+    </div>}
     <div className="rows">
       <Row name={GEN ? '총국장 직할 · ' + bname(branch) : directName(branch)} e={es.find((e) => !e.promoter_id)} sub={(GEN ? '총국장 직할' : '지국장 직할') + ' · 이 화면에서 입력' + (df ? ' · 자율학기제 ' + won(df) + '원' : '')} />
-      {ps.map((p) => { const fa = sum(fs.filter((f) => f.promoter_id === p.id), 'amount'); return <Row key={p.id} name={p.name} e={es.find((x) => x.promoter_id === p.id)} sub={'홍보팀장' + (fa ? ' · 자율학기제 ' + won(fa) + '원' : '')} />; })}
+      {shown.map((p) => { const fa = sum(fs.filter((f) => f.promoter_id === p.id), 'amount'); return <Row key={p.id} name={p.name} e={es.find((x) => x.promoter_id === p.id)} sub={'홍보팀장' + (fa ? ' · 자율학기제 ' + won(fa) + '원' : '')} />; })}
     </div>
+    {pages > 1 && <div className="side-pager">
+      <span className="note">{'홍보팀장 ' + ps.length + '명 중 ' + ((pg - 1) * SIDE_PAGE + 1) + '–' + Math.min(pg * SIDE_PAGE, ps.length) + ' · 등록 ' + regN + '명'}</span>
+      <div className="pager">
+        <Btn kind="sm" aria-label="이전 쪽" disabled={pg === 1} onClick={() => setPage(pg - 1)}>‹</Btn>
+        {Array.from({ length: pages }, (_, i) => i + 1).map((i) => <Btn key={i} kind={'sm' + (i === pg ? ' primary' : '')} aria-current={i === pg ? 'page' : undefined} onClick={() => setPage(i)}>{i}</Btn>)}
+        <Btn kind="sm" aria-label="다음 쪽" disabled={pg === pages} onClick={() => setPage(pg + 1)}>›</Btn>
+      </div></div>}
     <div className="total">{'지국 KDC 합계 ' + won(sum(es, 'amount')) + '원 · ' + won(sum(es, 'cnt')) + '건' + (sum(fs, 'amount') ? ' · 자율학기제 ' + won(sum(fs, 'amount')) + '원 별도' : '')}</div>
   </>);
 }
