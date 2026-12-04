@@ -12,6 +12,8 @@ const hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const parse = (s) => { const [a, b = '00:00'] = String(s).split('T'); const [y, m, d] = a.split('-').map(Number); const [h, mi] = b.split(':').map(Number); return new Date(y, m - 1, d, h || 0, mi || 0); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const MAXL = 4; // 칸마다 보이는 일정 줄 수
+const whenText = (o) => (o.all_day ? (ymd(o.s) === ymd(o.e) ? ymd(o.s) + ' 종일' : ymd(o.s) + ' ~ ' + ymd(o.e) + ' 종일') : ymd(o.s) + ' ' + hm(o.s) + ' ~ ' + (ymd(o.e) === ymd(o.s) ? '' : ymd(o.e) + ' ') + hm(o.e));
 const REPEATS = [['weekly', '매주'], ['monthly', '매월'], ['yearly', '매년']];
 const repName = (r) => (REPEATS.find((x) => x[0] === r) || [, ''])[1];
 const loadHidden = () => { try { return new Set(JSON.parse(localStorage.getItem('schedHidden') || '[]')); } catch (_) { return new Set(); } };
@@ -44,7 +46,7 @@ export default function Schedule() {
   const [cur, setCur] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [data, setData] = useState({ me: '', owners: [], events: [] }); const [st, setSt] = useStatus(); const [loading, setLoading] = useState(false);
   const [hidden, setHidden] = useState(loadHidden); const [q, setQ] = useState(''); const [qk, setQk] = useState('title');
-  const [form, setForm] = useState(null); const [detail, setDetail] = useState(null);
+  const [form, setForm] = useState(null); const [detail, setDetail] = useState(null); const [hover, setHover] = useState(null);
   const first = new Date(cur.getFullYear(), cur.getMonth(), 1); const gStart = addDays(first, -first.getDay()); const gEnd = addDays(gStart, 42);
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,7 +70,19 @@ export default function Schedule() {
     setForm({ id: String(e.id), title: e.title, memo: e.memo || '', all_day: !!e.all_day, sd: ymd(s), st: hm(s), ed: ymd(en), et: hm(en), repeat: e.repeat && e.repeat !== 'none', rep: e.repeat && e.repeat !== 'none' ? e.repeat : 'weekly', until: e.until || '' }); };
   const del = async (e) => { try { await busy.run(() => rpc('app_event_delete', { p_id: e.id })); setDetail(null); setSt('「' + e.title + '」 일정을 삭제했습니다', 'ok'); load(); } catch (x) { setSt(errText(x), 'bad'); } };
   const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(gStart, w * 7 + i)));
-  const evsOn = (d) => { const a = dayStart(d), b = addDays(a, 1); return occ.filter((o) => o.s < b && (o.e > a || (o.e.getTime() === o.s.getTime() && o.s >= a))); };
+  // 주(7일)마다 일정 막대 배치: 여러 날 일정은 이어진 막대 · 줄(lane)은 앞에서부터 빈 자리에
+  const dayIdx = (wk, t) => Math.floor((dayStart(t) - wk[0]) / 86400000);
+  const layout = (wk) => {
+    const ws = wk[0], we = addDays(ws, 7); const bars = []; const lanes = [];
+    occ.filter((o) => o.s < we && (o.e > ws || (o.e.getTime() === o.s.getTime() && o.s >= ws)))
+      .map((o) => { const last = new Date(Math.max(o.s.getTime(), o.e.getTime() - 1)); return { o, c0: Math.max(0, dayIdx(wk, o.s)), c1: Math.min(6, dayIdx(wk, last)), cl: o.s < ws, cr: last >= we }; })
+      .sort((a, b) => (a.c0 - b.c0) || ((b.c1 - b.c0) - (a.c1 - a.c0)) || (b.o.all_day - a.o.all_day) || (a.o.s - b.o.s))
+      .forEach((b) => { let l = 0; while ((lanes[l] || []).some((x) => !(b.c1 < x.c0 || b.c0 > x.c1))) l++; (lanes[l] = lanes[l] || []).push(b); bars.push({ ...b, lane: l }); });
+    const on = wk.map((_, ci) => bars.filter((b) => b.c0 <= ci && ci <= b.c1).map((b) => b.o));
+    const more = wk.map((_, ci) => bars.filter((b) => b.c0 <= ci && ci <= b.c1 && b.lane >= MAXL).length);
+    return { bars, on, more };
+  };
+  const showHover = (ev, o) => { const r = ev.currentTarget.getBoundingClientRect(); const x = Math.min(r.left, window.innerWidth - 300); setHover({ o, x: Math.max(8, x), y: r.bottom + 6 }); };
   return (
     <div className="page sched">
       <PageHead eyebrow="관리자" title="일정관리" lede="관리자마다 자기 업무공유 캘린더에 일정을 등록합니다. 다른 관리자 일정은 볼 수만 있고, 수정·삭제는 등록한 본인만 할 수 있습니다." />
@@ -89,18 +103,25 @@ export default function Schedule() {
               <input className="in" type="search" placeholder="검색" aria-label="일정 검색" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           </div>
           <Status s={st} />{loading && <span className="note"> 불러오는 중…</span>}
-          <div className="sched-grid" role="grid" aria-label={cur.getFullYear() + '년 ' + (cur.getMonth() + 1) + '월 일정'}>
-            {WD.map((w, i) => <div key={w} className={'sched-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{w}</div>)}
-            {weeks.flat().map((d) => { const k = ymd(d); const out = d.getMonth() !== cur.getMonth(); const l = evsOn(d);
+          <div className="sched-head">{WD.map((w, i) => <div key={w} className={'sched-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{w}</div>)}</div>
+          <div className="sched-weeks" role="grid" aria-label={cur.getFullYear() + '년 ' + (cur.getMonth() + 1) + '월 일정'}>
+            {weeks.map((wk) => { const L = layout(wk);
               return (
-                <div key={k} role="gridcell" className={'sched-cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (d.getDay() === 0 ? ' sun' : '')} onClick={(ev) => { if (ev.target === ev.currentTarget || ev.target.classList.contains('sched-day')) newAt(d); }}>
-                  <span className="sched-day">{d.getDate()}</span>
-                  {l.slice(0, 4).map((o) => (
-                    <button key={o.id + ':' + (o.occ || 0)} type="button" className={'sched-ev' + (o.all_day ? ' allday' : '')} style={{ '--cc': colorOf(o.owner) }} onClick={() => setDetail(o)} title={o.title}>
-                      {!o.all_day && <span className="sched-t">{ymd(o.s) === k ? hm(o.s) : '계속'}</span>}<span className="sched-n">{'[' + nameOf(o.owner) + '] ' + o.title}</span></button>))}
-                  {l.length > 4 && <button type="button" className="sched-more" onClick={() => setDetail({ list: l, day: k })}>{'+' + (l.length - 4) + '개 더 보기'}</button>}
+                <div key={ymd(wk[0])} className="sched-week">
+                  <div className="sched-week-bg">{wk.map((d, ci) => { const k = ymd(d); const out = d.getMonth() !== cur.getMonth(); const hid = L.more[ci];
+                    return (
+                      <div key={k} role="gridcell" className={'sched-cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (d.getDay() === 0 ? ' sun' : '')} onClick={(ev) => { if (!ev.target.closest('button')) newAt(d); }}>
+                        <span className="sched-day">{d.getDate()}</span>
+                        {hid > 0 && <button type="button" className="sched-more" onClick={() => setDetail({ list: L.on[ci], day: k })}>{'+' + hid + '개 더 보기'}</button>}
+                      </div>); })}</div>
+                  <div className="sched-week-ev">{L.bars.filter((b) => b.lane < MAXL).map((b) => { const o = b.o; const span = o.all_day || ymd(o.s) !== ymd(new Date(o.e.getTime() - 1));
+                    return (
+                      <button key={o.id + ':' + (o.occ || 0) + ':' + b.c0} type="button" className={'sched-evbar' + (span ? ' span' : '') + (b.cl ? ' cl' : '') + (b.cr ? ' cr' : '')} style={{ '--cc': colorOf(o.owner), gridColumn: (b.c0 + 1) + ' / ' + (b.c1 + 2), gridRow: b.lane + 1 }}
+                        onClick={() => { setHover(null); setDetail(o); }} onMouseEnter={(ev) => showHover(ev, o)} onMouseLeave={() => setHover(null)} onFocus={(ev) => showHover(ev, o)} onBlur={() => setHover(null)} aria-label={o.title + ' · ' + nameOf(o.owner)}>
+                        {!span && <span className="sched-t">{hm(o.s)}</span>}<span className="sched-n">{o.title}</span></button>); })}</div>
                 </div>); })}
           </div>
+          {hover && <div className="sched-tip" style={{ left: hover.x, top: hover.y }} role="tooltip"><span className="sched-bar-c" style={{ '--cc': colorOf(hover.o.owner) }} /><div><strong>{hover.o.title}</strong><div className="note">{whenText(hover.o)}</div><div className="note">{calName(hover.o.owner)}</div></div></div>}
           <p className="note">빈 칸(날짜 숫자)을 누르면 그 날짜로 일정을 씁니다 · 일정을 누르면 자세히 보고, 본인 일정은 수정·삭제할 수 있습니다</p>
         </section>
       </div>
