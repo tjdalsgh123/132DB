@@ -486,3 +486,41 @@ body.nl-open { overflow: hidden; }
 .role-checks { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
 .role-checks .check { min-height: 2.8rem; }
 .role-bulk { gap: var(--sp-3); }
+
+/* ---------- 일정관리 (관리자 캘린더) ---------- */
+.sched-wrap { display: grid; grid-template-columns: 22rem 1fr; gap: var(--sp-3); align-items: start; }
+.sched-side { display: flex; flex-direction: column; gap: var(--sp-3); position: sticky; top: var(--sp-3); }
+.sched-new { width: 100%; min-height: 4.8rem; font-size: 1.7rem; }
+.sched-cals-h { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.sched-cals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.sched-cals .check { font-size: 1.4rem; word-break: keep-all; }
+.sched-cals input { accent-color: var(--cc); }
+.sched-dot { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; background: var(--cc); margin-right: .6rem; flex: none; }
+.sched-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.sched-bar .acts { flex-wrap: nowrap; } .sched-bar .in { width: auto; min-width: 0; flex: none; } .sched-bar select.in { width: 11rem; } .sched-bar input[type=search] { width: 16rem; }
+.sched-cals .check { align-items: flex-start; white-space: normal; }
+.sched-dlg .stack { gap: var(--sp-2); } .sched-dlg .stack > p { margin: 0; }
+.sched-month { display: flex; align-items: center; gap: var(--sp-2); }
+.sched-month strong { font-size: 2.4rem; font-variant-numeric: tabular-nums; }
+.sched-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.sched-wd { text-align: right; padding: .6rem 1rem; font-weight: 700; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface-2, transparent); }
+.sched-wd.sun, .sched-cell.sun .sched-day { color: var(--bad); } .sched-wd.sat { color: var(--primary); }
+.sched-cell { min-height: 11.6rem; padding: .4rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-width: 0; }
+.sched-cell.out { background: color-mix(in srgb, var(--line) 25%, transparent); } .sched-cell.out .sched-day { opacity: .45; }
+.sched-cell.today { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.sched-cell.today .sched-day { background: var(--text); color: var(--surface); border-radius: 999px; padding: 0 .7rem; }
+.sched-day { align-self: flex-end; font-weight: 700; font-size: 1.4rem; }
+.sched-ev { display: flex; gap: .4rem; align-items: center; width: 100%; min-width: 0; border: 0; border-left: 3px solid var(--cc); background: transparent; color: var(--text); text-align: left; padding: 1px .4rem; font: inherit; font-size: 1.3rem; cursor: pointer; border-radius: 3px; }
+.sched-ev:hover { background: color-mix(in srgb, var(--cc) 14%, transparent); }
+.sched-ev.allday { background: var(--cc); color: #fff; font-weight: 700; }
+.sched-ev.big { font-size: 1.5rem; padding: .6rem .8rem; }
+.sched-t { color: var(--muted, inherit); flex: none; font-variant-numeric: tabular-nums; }
+.sched-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sched-more { border: 0; background: none; color: var(--primary); font: inherit; font-size: 1.25rem; text-align: left; cursor: pointer; padding: 0 .4rem; }
+.sched-dlg { width: min(64rem, calc(100vw - 3.2rem)); }
+.sched-form { display: grid; grid-template-columns: 8rem 1fr; gap: var(--sp-2) var(--sp-3); align-items: start; }
+.sched-l { font-weight: 700; padding-top: .9rem; } .req { color: var(--bad); }
+.sched-dt { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sched-foot { justify-content: flex-end; }
+.sched-when { font-size: 1.6rem; } .sched-memo { white-space: pre-wrap; }
+@media (max-width: 900px) { .sched-wrap { grid-template-columns: 1fr; } .sched-side { position: static; } .sched-cell { min-height: 8rem; } .sched-ev { font-size: 1.15rem; } .sched-t { display: none; } }
