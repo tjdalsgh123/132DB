@@ -1,7 +1,9 @@
-// 관리자 · 일정관리 (업무공유 캘린더): 관리자마다 자기 캘린더에 일정을 등록 · 다른 관리자 캘린더는 보기만 · 수정·삭제는 등록한 본인만
+// 일정관리 (업무공유 캘린더): 관리자·총국장·지국장이 같은 일정을 함께 씀 (메뉴: schedule 관리자 · gschedule 총국장 · bschedule 지국장)
+// 각자 자기 캘린더에 등록 · 다른 사람 일정은 공유 범위 안에서 보기만 · 수정·삭제는 등록한 본인만
+// 공유 범위: 관리자·총국장 일정 = 관리자만 / 총국장까지 / 지국장까지 중 선택 · 지국장 일정 = 항상 관리자·총국장에게 공유
 // 월간 달력 · 캘린더 켜고 끄기 · 제목·내용 검색 · 반복(매주·매월·매년) · 종일
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { rpc, isAdmin } from '../lib/store.js';
+import { rpc } from '../lib/store.js';
 import { pad, errText, busy, MSG } from '../lib/ui.js';
 import { Btn, Field, PageHead, Status, useStatus } from '../components/ui.jsx';
 
@@ -14,6 +16,11 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const MAXL = 4; // 칸마다 보이는 일정 줄 수
 const whenText = (o) => (o.all_day ? (ymd(o.s) === ymd(o.e) ? ymd(o.s) + ' 종일' : ymd(o.s) + ' ~ ' + ymd(o.e) + ' 종일') : ymd(o.s) + ' ' + hm(o.s) + ' ~ ' + (ymd(o.e) === ymd(o.s) ? '' : ymd(o.e) + ' ') + hm(o.e));
+const TIER = { 3: '관리자', 2: '총국장', 1: '지국장' };
+const SHARES = [['admin', '관리자만'], ['general', '총국장까지'], ['branch', '지국장까지']];
+const shareText = (sh) => (sh === 'up' ? '관리자·총국장에게 공유 (지국장 일정)' : sh === 'general' ? '총국장까지 (관리자·총국장)' : sh === 'branch' ? '지국장까지 (관리자·총국장·모든 지국장)' : '관리자만');
+const shareShort = (sh) => (sh === 'up' ? '관리자·총국장' : sh === 'general' ? '총국장까지' : sh === 'branch' ? '지국장까지' : '관리자만');
+const EYEBROW = { admin: '관리자', general: '총국장', branch: '지국장' };
 const REPEATS = [['weekly', '매주'], ['monthly', '매월'], ['yearly', '매년']];
 const repName = (r) => (REPEATS.find((x) => x[0] === r) || [, ''])[1];
 const loadHidden = () => { try { return new Set(JSON.parse(localStorage.getItem('schedHidden') || '[]')); } catch (_) { return new Set(); } };
@@ -42,32 +49,34 @@ function Dlg({ children, onClose, className = '' }) {
   return <dialog className={'dlg ' + className} ref={ref}>{children}</dialog>;
 }
 
-export default function Schedule() {
+export default function Schedule({ who = 'admin' }) {
   const [cur, setCur] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
-  const [data, setData] = useState({ me: '', owners: [], events: [] }); const [st, setSt] = useStatus(); const [loading, setLoading] = useState(false);
+  const [data, setData] = useState({ me: '', tier: 0, owners: [], events: [] }); const [err, setErr] = useState(''); const [st, setSt] = useStatus(); const [loading, setLoading] = useState(false);
   const [hidden, setHidden] = useState(loadHidden); const [q, setQ] = useState(''); const [qk, setQk] = useState('title');
   const [form, setForm] = useState(null); const [detail, setDetail] = useState(null); const [hover, setHover] = useState(null);
   const first = new Date(cur.getFullYear(), cur.getMonth(), 1); const gStart = addDays(first, -first.getDay()); const gEnd = addDays(gStart, 42);
   const load = useCallback(async () => {
     setLoading(true);
-    try { const r = await rpc('app_events_list', { p_from: ymd(gStart), p_to: ymd(addDays(gEnd, -1)) }); setData({ me: r.me || '', owners: r.owners || [], events: r.events || [] }); setSt(''); }
-    catch (e) { setSt(errText(e), 'bad'); } finally { setLoading(false); }
+    try { const r = await rpc('app_events_list', { p_from: ymd(gStart), p_to: ymd(addDays(gEnd, -1)) }); setData({ me: r.me || '', tier: +r.tier || 3, owners: r.owners || [], events: r.events || [] }); setSt(''); setErr(''); }
+    catch (e) { setErr(errText(e)); } finally { setLoading(false); }
   }, [cur]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
-  if (!isAdmin()) return <div className="page"><PageHead eyebrow="관리자" title="일정관리" /><section className="card"><p className="note">관리자만 사용할 수 있습니다.</p></section></div>;
-  const owners = data.owners.length ? data.owners : [{ email: data.me, name: '나' }];
+  if (err && !data.me) return <div className="page"><PageHead eyebrow={EYEBROW[who]} title="일정관리" /><section className="card"><p className="note">{err}</p></section></div>;
+  const tier = data.tier || 0;
+  const owners = data.owners.length ? data.owners : [{ email: data.me, name: '나', tier }];
+  const tierOf = (em) => (owners.find((o) => o.email === em) || {}).tier || 0;
   const colorOf = (em) => { const i = owners.findIndex((o) => o.email === em); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; };
   const nameOf = (em) => (owners.find((o) => o.email === em) || {}).name || em;
-  const calName = (em) => '업무공유 캘린더(' + nameOf(em) + ')';
+  const calName = (em) => '업무공유 캘린더(' + nameOf(em) + (TIER[tierOf(em)] ? ' · ' + TIER[tierOf(em)] : '') + ')';
   const toggle = (em) => { const n = new Set(hidden); n.has(em) ? n.delete(em) : n.add(em); setHidden(n); saveHidden(n); };
   const ql = q.trim().toLowerCase();
   const occ = data.events.filter((e) => !hidden.has(e.owner) && (!ql || String(qk === 'title' ? e.title : e.memo).toLowerCase().includes(ql)))
     .flatMap((e) => occurrences(e, gStart, gEnd)).sort((a, b) => (b.all_day - a.all_day) || (a.s - b.s));
   const today = ymd(new Date());
   const newAt = (d) => { const s = new Date(d); const now = new Date(); s.setHours(d && ymd(d) !== today ? 9 : now.getHours() + 1, 0, 0, 0); const e = new Date(s.getTime() + 3600000);
-    setForm({ id: '', title: '', memo: '', all_day: false, sd: ymd(s), st: hm(s), ed: ymd(e), et: hm(e), repeat: false, rep: 'weekly', until: '' }); };
+    setForm({ id: '', title: '', memo: '', share: tier >= 3 ? 'admin' : 'general', all_day: false, sd: ymd(s), st: hm(s), ed: ymd(e), et: hm(e), repeat: false, rep: 'weekly', until: '' }); };
   const editOf = (e) => { const s = parse(e.start), en = parse(e.end); setDetail(null);
-    setForm({ id: String(e.id), title: e.title, memo: e.memo || '', all_day: !!e.all_day, sd: ymd(s), st: hm(s), ed: ymd(en), et: hm(en), repeat: e.repeat && e.repeat !== 'none', rep: e.repeat && e.repeat !== 'none' ? e.repeat : 'weekly', until: e.until || '' }); };
+    setForm({ id: String(e.id), title: e.title, memo: e.memo || '', share: e.share || 'admin', all_day: !!e.all_day, sd: ymd(s), st: hm(s), ed: ymd(en), et: hm(en), repeat: e.repeat && e.repeat !== 'none', rep: e.repeat && e.repeat !== 'none' ? e.repeat : 'weekly', until: e.until || '' }); };
   const del = async (e) => { try { await busy.run(() => rpc('app_event_delete', { p_id: e.id })); setDetail(null); setSt('「' + e.title + '」 일정을 삭제했습니다', 'ok'); load(); } catch (x) { setSt(errText(x), 'bad'); } };
   const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(gStart, w * 7 + i)));
   // 주(7일)마다 일정 막대 배치: 여러 날 일정은 이어진 막대 · 줄(lane)은 앞에서부터 빈 자리에
@@ -85,13 +94,13 @@ export default function Schedule() {
   const showHover = (ev, o) => { const r = ev.currentTarget.getBoundingClientRect(); const x = Math.min(r.left, window.innerWidth - 300); setHover({ o, x: Math.max(8, x), y: r.bottom + 6 }); };
   return (
     <div className="page sched">
-      <PageHead eyebrow="관리자" title="일정관리" lede="관리자마다 자기 업무공유 캘린더에 일정을 등록합니다. 다른 관리자 일정은 볼 수만 있고, 수정·삭제는 등록한 본인만 할 수 있습니다." />
+      <PageHead eyebrow={EYEBROW[who]} title="일정관리" lede={tier >= 2 ? '관리자·총국장·지국장이 함께 쓰는 업무공유 캘린더입니다. 일정을 쓸 때 공유 범위(관리자만 / 총국장까지 / 지국장까지)를 고릅니다. 다른 사람 일정은 볼 수만 있고, 수정·삭제는 등록한 본인만 할 수 있습니다.' : '업무공유 캘린더입니다. 지국장이 쓴 일정은 관리자·총국장에게 공유됩니다. 관리자·총국장이 지국장까지 공유한 일정도 여기 보입니다. 수정·삭제는 등록한 본인만 할 수 있습니다.'} />
       <div className="sched-wrap">
         <aside className="sched-side card">
           <Btn kind="primary" className="sched-new" onClick={() => newAt(new Date())}>일정 쓰기</Btn>
           <div className="sched-cals-h"><span>전체 보기</span><Btn kind="sm" onClick={() => { const n = new Set(); setHidden(n); saveHidden(n); }}>모두 켜기</Btn></div>
-          <ul className="sched-cals">{owners.map((o) => (
-            <li key={o.email}><label className="check" style={{ '--cc': colorOf(o.email) }}><input type="checkbox" checked={!hidden.has(o.email)} onChange={() => toggle(o.email)} aria-label={calName(o.email) + ' 보기'} /> <span className="sched-dot" />{calName(o.email)}{o.email === data.me ? ' · 나' : ''}</label></li>))}</ul>
+          <ul className="sched-cals">{owners.map((o, i) => (
+            <li key={o.email}>{(i === 0 || owners[i - 1].tier !== o.tier) && TIER[o.tier] && <div className="sched-cals-g">{TIER[o.tier]}</div>}<label className="check" style={{ '--cc': colorOf(o.email) }}><input type="checkbox" checked={!hidden.has(o.email)} onChange={() => toggle(o.email)} aria-label={calName(o.email) + ' 보기'} /> <span className="sched-dot" />{calName(o.email)}{o.email === data.me ? ' · 나' : ''}</label></li>))}</ul>
         </aside>
         <section className="sched-main card">
           <div className="sched-bar">
@@ -121,20 +130,20 @@ export default function Schedule() {
                         {!span && <span className="sched-t">{hm(o.s)}</span>}<span className="sched-n">{o.title}</span></button>); })}</div>
                 </div>); })}
           </div>
-          {hover && <div className="sched-tip" style={{ left: hover.x, top: hover.y }} role="tooltip"><span className="sched-bar-c" style={{ '--cc': colorOf(hover.o.owner) }} /><div><strong>{hover.o.title}</strong><div className="note">{whenText(hover.o)}</div><div className="note">{calName(hover.o.owner)}</div></div></div>}
+          {hover && <div className="sched-tip" style={{ left: hover.x, top: hover.y }} role="tooltip"><span className="sched-bar-c" style={{ '--cc': colorOf(hover.o.owner) }} /><div><strong>{hover.o.title}</strong><div className="note">{whenText(hover.o)}</div><div className="note">{calName(hover.o.owner) + ' · 공유: ' + shareShort(hover.o.share)}</div></div></div>}
           <p className="note">빈 칸(날짜 숫자)을 누르면 그 날짜로 일정을 씁니다 · 일정을 누르면 자세히 보고, 본인 일정은 수정·삭제할 수 있습니다</p>
         </section>
       </div>
       {detail && (detail.list
         ? <Dlg onClose={() => setDetail(null)} className="sched-dlg"><div className="stack"><div className="card-h"><h2>{detail.day + ' 일정'}</h2><Btn kind="icon" aria-label="닫기" onClick={() => setDetail(null)}>×</Btn></div>
             {detail.list.map((o) => <button key={o.id + ':' + (o.occ || 0)} type="button" className="sched-ev big" style={{ '--cc': colorOf(o.owner) }} onClick={() => setDetail(o)}>{(o.all_day ? '종일 ' : hm(o.s) + ' ') + '[' + nameOf(o.owner) + '] ' + o.title}</button>)}</div></Dlg>
-        : <Detail o={detail} mine={detail.owner === data.me} cal={calName(detail.owner)} color={colorOf(detail.owner)} owner={nameOf(detail.owner)} onClose={() => setDetail(null)} onEdit={() => editOf(detail)} onDel={() => del(detail)} />)}
-      {form && <EventForm f={form} cal={calName(data.me)} onClose={() => setForm(null)} onSaved={(msg) => { setForm(null); setSt(msg, 'ok'); load(); }} />}
+        : <Detail o={detail} mine={detail.owner === data.me} share={shareText(detail.share)} cal={calName(detail.owner)} color={colorOf(detail.owner)} owner={nameOf(detail.owner)} onClose={() => setDetail(null)} onEdit={() => editOf(detail)} onDel={() => del(detail)} />)}
+      {form && <EventForm f={form} tier={tier} cal={calName(data.me)} onClose={() => setForm(null)} onSaved={(msg) => { setForm(null); setSt(msg, 'ok'); load(); }} />}
     </div>
   );
 }
 
-function Detail({ o, mine, cal, color, owner, onClose, onEdit, onDel }) {
+function Detail({ o, mine, share, cal, color, owner, onClose, onEdit, onDel }) {
   const [arm, setArm] = useState(false);
   const when = o.all_day ? (ymd(o.s) === ymd(addDays(o.e, 0)) ? ymd(o.s) + ' 종일' : ymd(o.s) + ' ~ ' + ymd(o.e) + ' 종일')
     : ymd(o.s) + ' (' + WD[o.s.getDay()] + ') ' + hm(o.s) + ' ~ ' + (ymd(o.e) === ymd(o.s) ? '' : ymd(o.e) + ' ') + hm(o.e);
@@ -145,15 +154,16 @@ function Detail({ o, mine, cal, color, owner, onClose, onEdit, onDel }) {
         <dt>일시</dt><dd>{when}</dd>
         {o.repeat && o.repeat !== 'none' && <><dt>반복</dt><dd>{repName(o.repeat) + ' 반복' + (o.until ? ' (' + o.until + '까지)' : ' (종료일 없음)')}</dd></>}
         <dt>캘린더</dt><dd><span className="sched-dot" style={{ '--cc': color }} />{cal}</dd>
+        <dt>공유</dt><dd>{share}</dd>
         <dt>작성</dt><dd>{(o.updated_by || owner) + ' · ' + (o.created || '') + ' 등록' + (o.updated && o.updated !== o.created ? ' · ' + o.updated + ' 수정' : '')}</dd>
       </dl>
       <div className="sched-memo-box"><span className="sched-l">내용</span><div className={'sched-memo' + (o.memo ? '' : ' empty')}>{o.memo || '내용 없음'}</div></div>
-      <div className="acts sched-foot">{mine ? <><Btn kind="primary" onClick={onEdit}>수정</Btn><Btn onClick={() => (arm ? onDel() : setArm(true))}>{arm ? (o.repeat && o.repeat !== 'none' ? '한 번 더 눌러 반복 일정 전체 삭제' : '한 번 더 눌러 삭제') : '삭제'}</Btn></> : <span className="note">다른 관리자의 일정은 볼 수만 있습니다</span>}<Btn onClick={onClose}>닫기</Btn></div>
+      <div className="acts sched-foot">{mine ? <><Btn kind="primary" onClick={onEdit}>수정</Btn><Btn onClick={() => (arm ? onDel() : setArm(true))}>{arm ? (o.repeat && o.repeat !== 'none' ? '한 번 더 눌러 반복 일정 전체 삭제' : '한 번 더 눌러 삭제') : '삭제'}</Btn></> : <span className="note">다른 사람의 일정은 볼 수만 있습니다</span>}<Btn onClick={onClose}>닫기</Btn></div>
     </div></Dlg>
   );
 }
 
-function EventForm({ f: f0, cal, onClose, onSaved }) {
+function EventForm({ f: f0, tier, cal, onClose, onSaved }) {
   const [f, setF] = useState(f0); const [st, setSt] = useStatus(); const [bad, setBad] = useState(new Set()); const tRef = useRef(null);
   useEffect(() => { tRef.current && tRef.current.focus(); }, []);
   const set = (p) => { setF((x) => ({ ...x, ...p })); setSt(''); setBad((b) => { const n = new Set(b); Object.keys(p).forEach((k) => n.delete(k)); return n; }); };
@@ -162,7 +172,7 @@ function EventForm({ f: f0, cal, onClose, onSaved }) {
     if (need.length) { setBad(new Set(need)); setSt(MSG, 'bad'); return; }
     const start = f.sd + 'T' + (f.all_day ? '00:00' : f.st), end = f.ed + 'T' + (f.all_day ? '23:59' : f.et);
     if (parse(end) < parse(start)) { setBad(new Set(['ed'])); setSt('끝나는 시간이 시작 시간보다 빠릅니다', 'bad'); return; }
-    try { await busy.run(() => rpc('app_event_save', { p: { id: f.id, title: f.title.trim(), place: '', memo: f.memo, all_day: f.all_day, start, end, repeat: f.repeat ? f.rep : 'none', until: f.repeat ? f.until : '' } }));
+    try { await busy.run(() => rpc('app_event_save', { p: { id: f.id, title: f.title.trim(), place: '', memo: f.memo, share: f.share, all_day: f.all_day, start, end, repeat: f.repeat ? f.rep : 'none', until: f.repeat ? f.until : '' } }));
       onSaved('「' + f.title.trim() + '」 일정을 ' + (f.id ? '수정' : '등록') + '했습니다'); }
     catch (e) { setSt(errText(e), 'bad'); }
   };
@@ -172,6 +182,10 @@ function EventForm({ f: f0, cal, onClose, onSaved }) {
       <div className="card-h"><h2>{f.id ? '일정 수정' : '일정 쓰기'}</h2><Btn kind="icon" aria-label="닫기" onClick={onClose}>×</Btn></div>
       <div className="sched-form">
         <span className="sched-l">캘린더</span><select className="in" aria-label="캘린더" disabled value="me"><option value="me">{cal}</option></select>
+        <span className="sched-l">공유</span>
+        {tier >= 2 ? <div className="sched-share" role="radiogroup" aria-label="공유 범위">{SHARES.map(([k, t]) => <label key={k} className={'check' + (f.share === k ? ' on' : '')}><input type="radio" name="share" checked={f.share === k} onChange={() => set({ share: k })} /> {t}</label>)}
+          <span className="note">{f.share === 'branch' ? '관리자·총국장·모든 지국장에게 보입니다' : f.share === 'general' ? '관리자·총국장에게 보입니다' : '관리자에게만 보입니다'}</span></div>
+          : <span className="note">이 일정은 관리자·총국장에게 공유됩니다</span>}
         <span className="sched-l">일시</span>
         <div className="sched-dt">
           <div className="acts"><input className={cls('sd')} type="date" aria-label="시작 날짜" value={f.sd} onChange={(e) => { const v = e.target.value; set({ sd: v, ...(f.ed < v ? { ed: v } : {}) }); }} />{!f.all_day && <input className={cls('st')} type="time" step="600" aria-label="시작 시간" value={f.st} onChange={(e) => set({ st: e.target.value })} />}</div>

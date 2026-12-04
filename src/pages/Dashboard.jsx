@@ -1,6 +1,6 @@
 // 대시보드: 볼 수 있는 범위의 지국별 월 매출 한눈에 (KDC + 자율학기제)
 import { useState } from 'react';
-import { D, pmap, vendorName, categoryName, scope, qtyOf, personFree, histRows, HIST_BRANCH } from '../lib/store.js';
+import { D, pmap, vendorName, categoryName, scope, qtyOf, personFree, histRows, HIST_BRANCH, monthClosed } from '../lib/store.js';
 import { won, pad, sum } from '../lib/ui.js';
 import { useData } from '../hooks/useData.js';
 import { Card, Field, PageHead } from '../components/ui.jsx';
@@ -31,7 +31,8 @@ export default function Dashboard() {
   const ser = freeShown ? [{ key: 'kdc', label: 'KDC', color: COLORS[0] }, { key: 'free', label: '자율학기제', color: COLORS[1] }] : [{ key: 'kdc', label: 'KDC', color: COLORS[0] }];
   const md = Array.from({ length: 12 }, (_, i) => { const m = pad(i + 1); const l = yr.filter((r) => r.ym.slice(5) === m); return { m, kdc: sum(l, 'kdc'), free: sum(l, 'free') }; });
   const bl = D.branches.concat(pr.some((r) => r.branch_id === HIST_BRANCH.id) ? [HIST_BRANCH] : []).filter((b) => b.active !== false || pr.some((r) => r.branch_id === b.id)).filter((b) => sc === 'all' || pr.some((r) => r.branch_id === b.id) || b.id === (D.me.branch || ''));
-  const blist = bl.map((b) => { const l = pr.filter((r) => r.branch_id === b.id); return { key: b.id, label: b.name, value: sum(l, 'amount'), sub: won(sum(l, 'cnt')) + '건' + (sum(l, 'free') ? ' · 자율학기제 ' + won(sum(l, 'free')) + '원' : '') }; }).sort((a, b) => b.value - a.value);
+  const curYm = isY ? '' : Y + '-' + per; const isCl = (id) => !!curYm && !!monthClosed(id, curYm);
+  const blist = bl.map((b) => { const l = pr.filter((r) => r.branch_id === b.id); return { key: b.id, label: isCl(b.id) ? <>{b.name}<span className="close-tag">마감</span></> : b.name, value: sum(l, 'amount'), sub: won(sum(l, 'cnt')) + '건' + (sum(l, 'free') ? ' · 자율학기제 ' + won(sum(l, 'free')) + '원' : '') }; }).sort((a, b) => b.value - a.value);
   // 상품 판매 순위
   const pm = pmap(), vn = vendorName(), cn = categoryName(); const by = new Map();
   D.entries.filter((e) => e.ym.startsWith(Y) && (isY || e.ym.slice(5) === per)).forEach((e) => qtyOf(e).forEach((n, pid) => {
@@ -47,6 +48,8 @@ export default function Dashboard() {
         <MonthChips sel={per} has={(v) => (v === 'year' ? yr.length > 0 : yr.some((r) => r.ym.slice(5) === v))} onPick={setPer} />
         <div className="stats">
           <Stat k={label + ' 매출'} v={won(tot)} u="원" sub={<Delta cur={tot} prev={prev} />} />
+          {!isY && sc === 'branch' && D.me.branch && <Stat k={Number(per) + '월 매출 마감'} v={isCl(D.me.branch) ? '마감' : '진행 중'} u="" sub={isCl(D.me.branch) ? monthClosed(D.me.branch, curYm).by + ' · ' + monthClosed(D.me.branch, curYm).at : '직할 매출 등록 화면에서 체크'} />}
+          {!isY && sc === 'all' && <Stat k={Number(per) + '월 마감완료 지국'} v={act.filter((b) => isCl(b.id)).length + ' / ' + act.length} u="곳" />}
           {freeShown && <><Stat k="KDC" v={won(sum(pr, 'kdc'))} u="원" /><Stat k="자율학기제" v={won(sum(pr, 'free'))} u="원" /></>}
           <Stat k="KDC 판매 건수" v={won(sum(pr, 'cnt'))} u="건" />
           {sc === 'all' && <><Stat k={isY ? '매출을 등록한 지국' : '등록 지국'} v={reg.size + (isY ? '' : ' / ' + act.length)} u="곳" /><Stat k="지국 평균" v={won(reg.size ? Math.round(tot / reg.size) : 0)} u="원" /></>}
@@ -54,7 +57,7 @@ export default function Dashboard() {
       </Card>
       <section className="grid2">
         <div className="card"><h2>{Y}년 월별 매출</h2><Legend items={ser.map((s) => [s.color, s.label])} /><Bars data={md} series={ser} selected={isY ? null : per} onPick={setPer} /><p className="note">막대를 누르면 그 달을 봅니다 · 단위: 원</p></div>
-        <div className="card"><h2>지국별 매출 · {label}</h2>{blist.length ? <Rank list={blist} total={tot} /> : <p className="note empty">표시할 지국이 없습니다</p>}</div>
+        <div className="card"><h2>지국별 매출 · {label}</h2>{!isY && <p className="note">「마감」 = 그 달 매출 마감완료</p>}{blist.length ? <Rank list={blist} total={tot} /> : <p className="note empty">표시할 지국이 없습니다</p>}</div>
       </section>
       <Card>
         <div className="card-h"><h2>상품 판매 순위 · {label}</h2>

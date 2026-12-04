@@ -555,3 +555,22 @@ body.nl-open { overflow: hidden; }
 .sched-when { font-size: 1.6rem; } .sched-memo { white-space: pre-wrap; }
 @media (max-width: 900px) { .sched-wrap { grid-template-columns: 1fr; } .sched-side { position: static; } .sched-cell, .sched-week-bg { min-height: 10rem; } .sched-ev, .sched-evbar { font-size: 1.15rem; padding: 0 .3rem; } .sched-t { display: none; } }
 .sched-evbar .sched-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; } .sched-evbar .sched-t { white-space: nowrap; }
+
+/* 지국 합계 · 마감완료 · 쪽 나눔 */
+.side-h { display: flex; align-items: center; gap: var(--sp-2); justify-content: space-between; flex-wrap: wrap; }
+.badge.close { background: var(--primary-10); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+.badge.close::before { content: "🔒 "; white-space: pre; }
+.close-tag { display: inline-flex; align-items: center; margin-left: .6rem; font-size: 1.15rem; font-weight: 700; padding: 0 .7rem; min-height: 2rem; border-radius: var(--r-sm); background: var(--primary-10); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent); vertical-align: middle; white-space: nowrap; }
+.close-box { display: flex; flex-direction: column; gap: .4rem; padding: var(--sp-2); margin-top: var(--sp-2); border: 1px dashed var(--line, #444); border-radius: var(--r-sm); }
+.close-box.on { border-style: solid; border-color: color-mix(in srgb, var(--primary) 50%, transparent); background: var(--primary-5); }
+.close-box .check { font-weight: 700; }
+.close-box .note.ok { color: var(--ok); } .close-box .note.bad { color: var(--bad, #e66); }
+.side-pager { display: flex; flex-direction: column; align-items: center; gap: .4rem; margin-top: var(--sp-2); }
+.side-pager .pager { margin-top: 0; }
+
+/* 일정관리 · 공유 범위 */
+.sched-cals-g { font-size: 1.2rem; font-weight: 700; color: var(--text-muted); margin: var(--sp-2) 0 .2rem; }
+.sched-share { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.sched-share .check { border: 1px solid var(--line); border-radius: var(--r-sm); padding: .4rem 1rem; cursor: pointer; }
+.sched-share .check.on { border-color: var(--primary); background: var(--primary-5); font-weight: 700; }
+.sched-share .note { flex-basis: 100%; }
