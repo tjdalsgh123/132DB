@@ -2,6 +2,7 @@
 import { DASHBOARD_URL, APP_NAME } from '../lib/config.js';
 import { labelOf, parentOf } from '../lib/nav.js';
 import Account from './Account.jsx';
+import Schedule from './Schedule.jsx';
 import Board from './Board.jsx';
 import BoardAdmin from './BoardAdmin.jsx';
 import PayClose from './PayClose.jsx';
@@ -47,6 +48,7 @@ export const PAGES = {
   paylist: PayList,
   payedit: PayEdit,
   admin: Admin,
+  schedule: Schedule,
   menuadmin: MenuAdmin,
   gsalesin: () => <SalesIn mode="direct" general />,
   gfreein: () => <FreeIn mode="branch" general />,

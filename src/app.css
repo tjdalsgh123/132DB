@@ -486,3 +486,72 @@ body.nl-open { overflow: hidden; }
 .role-checks { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
 .role-checks .check { min-height: 2.8rem; }
 .role-bulk { gap: var(--sp-3); }
+
+/* ---------- 일정관리 (관리자 캘린더) ---------- */
+.sched-wrap { display: grid; grid-template-columns: 22rem 1fr; gap: var(--sp-3); align-items: start; }
+.sched-side { display: flex; flex-direction: column; gap: var(--sp-3); position: sticky; top: var(--sp-3); }
+.sched-new { width: 100%; min-height: 4.8rem; font-size: 1.7rem; }
+.sched-cals-h { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.sched-cals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.sched-cals .check { font-size: 1.4rem; word-break: keep-all; }
+.sched-cals input { accent-color: var(--cc); }
+.sched-dot { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; background: var(--cc); margin-right: .6rem; flex: none; }
+.sched-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.sched-bar .acts { flex-wrap: nowrap; } .sched-bar .in { width: auto; min-width: 0; flex: none; } .sched-bar select.in { width: 11rem; } .sched-bar input[type=search] { width: 16rem; }
+.sched-cals .check { align-items: flex-start; white-space: normal; }
+.sched-dlg .stack { gap: var(--sp-2); } .sched-dlg .stack > p { margin: 0; }
+.sched-month { display: flex; align-items: center; gap: var(--sp-2); }
+.sched-month strong { font-size: 2.4rem; font-variant-numeric: tabular-nums; }
+.sched-head, .sched-week-bg, .sched-week-ev { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.sched-head { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.sched-weeks { border-left: 1px solid var(--line); }
+.sched-week { position: relative; }
+.sched-week-bg { min-height: 15.2rem; }
+.sched-week-ev { position: absolute; left: 0; right: 0; top: 2.8rem; grid-auto-rows: 2.3rem; row-gap: 2px; pointer-events: none; padding: 0 2px; }
+.sched-evbar { pointer-events: auto; display: flex; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; height: 2.3rem; line-height: 2.3rem; align-items: center; gap: .4rem; min-width: 0; margin: 0 2px; padding: 0 .6rem; border: 0; border-radius: 4px; font: inherit; font-size: 1.3rem; text-align: left; cursor: pointer; color: var(--text); background: transparent; border-left: 3px solid var(--cc); }
+.sched-evbar:hover, .sched-evbar:focus-visible { background: color-mix(in srgb, var(--cc) 16%, transparent); outline: none; }
+.sched-evbar.span { background: var(--cc); color: #fff; font-weight: 700; border-left: 0; }
+.sched-evbar.span:hover, .sched-evbar.span:focus-visible { filter: brightness(1.1); background: var(--cc); }
+.sched-evbar.cl { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+.sched-evbar.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+.sched-week-bg .sched-more { position: absolute; bottom: .3rem; left: .4rem; }
+.sched-cell { position: relative; }
+.sched-tip { position: fixed; z-index: 60; max-width: 30rem; display: flex; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm, 6px); box-shadow: 0 .8rem 2.4rem rgba(0, 0, 0, .25); pointer-events: none; }
+.sched-tip strong { display: block; word-break: keep-all; overflow-wrap: anywhere; }
+.sched-wd { text-align: right; padding: .6rem 1rem; font-weight: 700; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface-2, transparent); }
+.sched-wd.sun, .sched-cell.sun .sched-day { color: var(--bad); } .sched-wd.sat { color: var(--primary); }
+.sched-cell { min-height: 15.2rem; padding: .4rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-width: 0; }
+.sched-cell.out { background: color-mix(in srgb, var(--line) 25%, transparent); } .sched-cell.out .sched-day { opacity: .45; }
+.sched-cell.today { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.sched-cell.today .sched-day { background: var(--text); color: var(--surface); border-radius: 999px; padding: 0 .7rem; }
+.sched-day { align-self: flex-end; font-weight: 700; font-size: 1.4rem; }
+.sched-ev { display: flex; gap: .4rem; align-items: center; width: 100%; min-width: 0; border: 0; border-left: 3px solid var(--cc); background: transparent; color: var(--text); text-align: left; padding: 1px .4rem; font: inherit; font-size: 1.3rem; cursor: pointer; border-radius: 3px; }
+.sched-ev:hover { background: color-mix(in srgb, var(--cc) 14%, transparent); }
+.sched-ev.allday { background: var(--cc); color: #fff; font-weight: 700; }
+.sched-ev.big { font-size: 1.5rem; padding: .6rem .8rem; }
+.sched-t { color: var(--muted, inherit); flex: none; font-variant-numeric: tabular-nums; }
+.sched-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sched-more { border: 0; background: none; color: var(--primary); font: inherit; font-size: 1.25rem; text-align: left; cursor: pointer; padding: 0 .4rem; }
+.sched-dlg { width: min(64rem, calc(100vw - 3.2rem)); }
+.sched-dlg.sched-view, .sched-dlg.sched-edit { width: min(80rem, calc(100vw - 3.2rem)); padding: var(--sp-5); }
+.sched-dlg .in, .sched-dlg select.in, .sched-dlg textarea.in { font-size: 1.6rem; color: var(--text); }
+.sched-dlg select.in:disabled { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--line) 35%, transparent); }
+.sched-edit .sched-form { grid-template-columns: 9rem 1fr; gap: var(--sp-3); }
+.sched-memo-in { min-height: 18rem; resize: vertical; line-height: 1.6; }
+.sched-view-h { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.sched-bar-c { width: .6rem; align-self: stretch; border-radius: 3px; background: var(--cc); flex: none; }
+.sched-view-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.sched-view-t h2 { font-size: 2.4rem; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.sched-kv { display: grid; grid-template-columns: 8rem 1fr; gap: var(--sp-2) var(--sp-3); margin: 0; padding: var(--sp-3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sched-kv dt { font-weight: 700; color: var(--muted, inherit); } .sched-kv dd { margin: 0; display: flex; align-items: center; flex-wrap: wrap; }
+.sched-memo-box { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sched-memo-box .sched-memo { min-height: 12rem; max-height: 50vh; overflow: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm, 6px); background: color-mix(in srgb, var(--line) 15%, transparent); font-size: 1.6rem; line-height: 1.7; }
+.sched-memo.empty { color: var(--muted, inherit); opacity: .7; }
+.sched-view .sched-l, .sched-view-t .sched-l { padding-top: 0; font-size: 1.3rem; color: var(--muted, inherit); }
+.sched-form { display: grid; grid-template-columns: 8rem 1fr; gap: var(--sp-2) var(--sp-3); align-items: start; }
+.sched-l { font-weight: 700; padding-top: .9rem; } .req { color: var(--bad); }
+.sched-dt { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sched-foot { justify-content: flex-end; }
+.sched-when { font-size: 1.6rem; } .sched-memo { white-space: pre-wrap; }
+@media (max-width: 900px) { .sched-wrap { grid-template-columns: 1fr; } .sched-side { position: static; } .sched-cell, .sched-week-bg { min-height: 10rem; } .sched-ev, .sched-evbar { font-size: 1.15rem; padding: 0 .3rem; } .sched-t { display: none; } }
+.sched-evbar .sched-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; } .sched-evbar .sched-t { white-space: nowrap; }
