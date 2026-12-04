@@ -518,6 +518,21 @@ body.nl-open { overflow: hidden; }
 .sched-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sched-more { border: 0; background: none; color: var(--primary); font: inherit; font-size: 1.25rem; text-align: left; cursor: pointer; padding: 0 .4rem; }
 .sched-dlg { width: min(64rem, calc(100vw - 3.2rem)); }
+.sched-dlg.sched-view, .sched-dlg.sched-edit { width: min(80rem, calc(100vw - 3.2rem)); padding: var(--sp-5); }
+.sched-dlg .in, .sched-dlg select.in, .sched-dlg textarea.in { font-size: 1.6rem; color: var(--text); }
+.sched-dlg select.in:disabled { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--line) 35%, transparent); }
+.sched-edit .sched-form { grid-template-columns: 9rem 1fr; gap: var(--sp-3); }
+.sched-memo-in { min-height: 18rem; resize: vertical; line-height: 1.6; }
+.sched-view-h { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.sched-bar-c { width: .6rem; align-self: stretch; border-radius: 3px; background: var(--cc); flex: none; }
+.sched-view-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.sched-view-t h2 { font-size: 2.4rem; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.sched-kv { display: grid; grid-template-columns: 8rem 1fr; gap: var(--sp-2) var(--sp-3); margin: 0; padding: var(--sp-3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sched-kv dt { font-weight: 700; color: var(--muted, inherit); } .sched-kv dd { margin: 0; display: flex; align-items: center; flex-wrap: wrap; }
+.sched-memo-box { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sched-memo-box .sched-memo { min-height: 12rem; max-height: 50vh; overflow: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm, 6px); background: color-mix(in srgb, var(--line) 15%, transparent); font-size: 1.6rem; line-height: 1.7; }
+.sched-memo.empty { color: var(--muted, inherit); opacity: .7; }
+.sched-view .sched-l, .sched-view-t .sched-l { padding-top: 0; font-size: 1.3rem; color: var(--muted, inherit); }
 .sched-form { display: grid; grid-template-columns: 8rem 1fr; gap: var(--sp-2) var(--sp-3); align-items: start; }
 .sched-l { font-weight: 700; padding-top: .9rem; } .req { color: var(--bad); }
 .sched-dt { display: flex; flex-direction: column; gap: var(--sp-2); }
